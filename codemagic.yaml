@@ -6,9 +6,14 @@ workflows:
     scripts:
       - name: Auto Create Config & Install Capacitor
         script: |
-          if [ ! -f "www/index.html" ] && [ -f "index.html" ]; then
-            mkdir -p www
-            cp index.html www/index.html
+          mkdir -p www
+          if [ ! -f "www/index.html" ]; then
+            HTML_FILE=$(find . -maxdepth 2 -name "*.html" | head -n 1)
+            if [ -n "$HTML_FILE" ]; then
+              cp "$HTML_FILE" www/index.html
+            else
+              echo "<h1>Missing HTML</h1>" > www/index.html
+            fi
           fi
 
           cat << 'EOF' > package.json
