@@ -4,27 +4,67 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     scripts:
-      - name: Install Capacitor & Add iOS
+      - name: Auto Create Config & Install Capacitor
         script: |
+          if [ ! -f "www/index.html" ] && [ -f "index.html" ]; then
+            mkdir -p www
+            cp index.html www/index.html
+          fi
+
+          cat << 'EOF' > package.json
+          {
+            "name": "apocalypse-evolution",
+            "version": "1.0.0",
+            "dependencies": {
+              "@capacitor/cli": "6.1.2",
+              "@capacitor/core": "6.1.2",
+              "@capacitor/ios": "6.1.2"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.nguyentrinhkhoivi.bansung",
+            "appName": "Apocalypse Evolution",
+            "webDir": "www",
+            "server": {
+              "iosScheme": "capacitor"
+            }
+          }
+          EOF
+
           npm install
           npx cap add ios
           npx cap sync ios
+
       - name: Lock Landscape Orientation
         script: |
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" ios/App/App/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" ios/App/App/Info.plist
+
       - name: Build & Package IPA
         script: |
-          xcodebuild -project ios/App/App.xcodeproj \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -archivePath build/App.xcarchive \
-            archive CODE_SIGNING_ALLOWED=NO
-          mkdir -p build/Payload
-          cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
-          cd build && zip -r App.ipa Payload
+          cd ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+              archive CODE_SIGNING_ALLOWED=NO
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath $CM_BUILD_DIR/build/App.xcarchive \
+              archive CODE_SIGNING_ALLOWED=NO
+          fi
+          mkdir -p $CM_BUILD_DIR/build/Payload
+          cp -r $CM_BUILD_DIR/build/App.xcarchive/Products/Applications/App.app $CM_BUILD_DIR/build/Payload/
+          cd $CM_BUILD_DIR/build && zip -r $CM_BUILD_DIR/App.ipa Payload
     artifacts:
-      - build/App.ipa
+      - App.ipa
