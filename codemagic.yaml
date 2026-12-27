@@ -3,8 +3,11 @@ workflows:
     name: Build Unsigned IPA
     instance_type: mac_mini_m2
     max_build_duration: 30
+    environment:
+      vars:
+        CI: "true"
     scripts:
-      - name: Auto Create Config & Install Capacitor
+      - name: Setup & Build iOS Project
         script: |
           mkdir -p www
           if [ ! -f "www/index.html" ]; then
@@ -12,36 +15,15 @@ workflows:
             if [ -n "$HTML_FILE" ]; then
               cp "$HTML_FILE" www/index.html
             else
-              echo "<h1>Missing HTML</h1>" > www/index.html
+              echo "<h1>Apocalypse Evolution</h1>" > www/index.html
             fi
           fi
 
-          cat << 'EOF' > package.json
-          {
-            "name": "apocalypse-evolution",
-            "version": "1.0.0",
-            "dependencies": {
-              "@capacitor/cli": "6.1.2",
-              "@capacitor/core": "6.1.2",
-              "@capacitor/ios": "6.1.2"
-            }
-          }
-          EOF
-
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.nguyentrinhkhoivi.bansung",
-            "appName": "Apocalypse Evolution",
-            "webDir": "www",
-            "server": {
-              "iosScheme": "capacitor"
-            }
-          }
-          EOF
-
-          npm install
+          rm -f package.json package-lock.json capacitor.config.json
+          npm init -y
+          npm install @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/ios@6.1.2
+          npx cap init "Apocalypse Evolution" "com.nguyentrinhkhoivi.bansung" --web-dir www
           npx cap add ios
-          npx cap sync ios
 
       - name: Lock Landscape Orientation
         script: |
@@ -73,3 +55,4 @@ workflows:
           cd $CM_BUILD_DIR/build && zip -r $CM_BUILD_DIR/App.ipa Payload
     artifacts:
       - App.ipa
+
